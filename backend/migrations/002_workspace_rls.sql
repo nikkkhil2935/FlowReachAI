@@ -21,7 +21,7 @@ GRANT EXECUTE ON FUNCTION flowreach_private.is_operator() TO authenticated, anon
 DO $migration$
 DECLARE name text;
 BEGIN
-  FOREACH name IN ARRAY ARRAY['leads','workflows','executions','messages','credentials','blacklist','channel_accounts','inbound_messages','daily_send_counts','ai_conversations','ai_messages','templates','ab_tests','sequences','team_members','webhooks','booking_links','crm_integrations','export_history','email_events']
+  FOREACH name IN ARRAY ARRAY['leads','workflows','executions','messages','credentials','blacklist','channel_accounts','inbound_messages','daily_send_counts','ai_conversations','ai_messages','templates','ab_tests','sequences','team_members','webhooks','booking_links','crm_integrations','export_history','email_events','follow_up_sequences','outbound_webhooks','team_activity','ai_chat_messages','profiles','email_templates']
   LOOP
     IF to_regclass(format('public.%I', name)) IS NULL THEN CONTINUE; END IF;
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', name);
