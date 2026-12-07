@@ -1359,13 +1359,20 @@ export async function generateAITemplate({ category, tone }) {
 // ──────────────────────────────────────────────
 
 export async function fetchLeadsForScoring() {
-  const res = await workspaceFetch(`${API_BASE}/api/leads?limit=10000`);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: 'Failed to fetch leads' }));
-    throw new Error(err.error || 'Failed to fetch leads');
+  const leads = [];
+  const limit = 500;
+  for (let page = 1; page <= 20; page++) {
+    const res = await workspaceFetch(`${API_BASE}/api/leads?limit=${limit}&page=${page}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Failed to fetch leads' }));
+      throw new Error(err.error || 'Failed to fetch leads');
+    }
+    const data = await res.json();
+    const rows = Array.isArray(data) ? data : data.leads || [];
+    leads.push(...rows);
+    if (rows.length < limit || (!Array.isArray(data) && page >= data.totalPages)) break;
   }
-  const data = await res.json();
-  return Array.isArray(data) ? data : data.leads || [];
+  return [...new Map(leads.map(lead => [lead.id, lead])).values()];
 }
 
 export async function scoreLeadById(id) {
