@@ -1441,3 +1441,7 @@ This project was built for the COHERENCE-26 hackathon. All rights reserved.
 ## Workspace API access (operator deployments)
 
 Set backend-only `WORKSPACE_USER_IDS` to a comma-separated list of approved Supabase Auth user UUIDs before enabling this branch. API and Socket.IO requests require a valid Supabase access token and approved user ID. This is a shared operator workspace, not tenant isolation. The browser also accesses Supabase directly: audit and enforce database RLS policies before public deployment. Provider webhook and tracking endpoints retain their public protocol paths and need separate authenticity validation. Never place service-role keys in frontend environment variables.
+
+### Database and webhook setup
+
+Test `backend/migrations/002_workspace_rls.sql` against staging first; it denies browser access until a database administrator inserts the approved Auth UUIDs into `flowreach_private.workspace_operators`. Keep those UUIDs synchronized with `WORKSPACE_USER_IDS`. Review all remaining tables, views, RPCs and storage policies before deployment. Configure `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `SLACK_SIGNING_SECRET`, and `DISCORD_PUBLIC_KEY` for the enabled providers. Missing secrets deny callbacks. Signed requests do not guarantee idempotency; delivery deduplication remains separate.
