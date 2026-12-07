@@ -61,7 +61,7 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true
 }));
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '10mb', verify: (req, _res, buffer) => { if (req.originalUrl.startsWith('/api/channels/webhook/')) req.rawBody = Buffer.from(buffer); } }));
 
 // Make io accessible to routes
 app.set('io', io);
