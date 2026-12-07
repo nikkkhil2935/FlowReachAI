@@ -23,6 +23,7 @@ router.get('/', async (req, res) => {
     }
 
     query = query.order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .range(offset, offset + limitNum - 1);
 
     const { data: leads, count, error } = await query;
