@@ -525,10 +525,12 @@ TWILIO_AUTH_TOKEN=your-auth-token
 TWILIO_WHATSAPP_NUMBER=whatsapp:+14155238886
 ```
 
-Create `frontend/.env` (for local dev — usually not needed):
+Create `frontend/.env` with public Supabase configuration:
 
 ```env
 VITE_API_URL=http://localhost:3001
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-public-anon-or-publishable-key
 ```
 
 #### 5. Seed Demo Data (Optional)
@@ -1445,3 +1447,7 @@ Set backend-only `WORKSPACE_USER_IDS` to a comma-separated list of approved Supa
 ### Database and webhook setup
 
 Test `backend/migrations/002_workspace_rls.sql` against staging first; it denies browser access until a database administrator inserts the approved Auth UUIDs into `flowreach_private.workspace_operators`. Keep those UUIDs synchronized with `WORKSPACE_USER_IDS`. Review all remaining tables, views, RPCs and storage policies before deployment. Configure `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `SLACK_SIGNING_SECRET`, and `DISCORD_PUBLIC_KEY` for the enabled providers. Missing secrets deny callbacks. Signed requests do not guarantee idempotency; delivery deduplication remains separate.
+
+## Credential rotation required before deployment
+
+A privileged Supabase credential previously appeared in browser source and may remain in Git history, deployed assets and caches. Treat it as compromised. Revoke or rotate it in Supabase, update the backend's secret configuration, invalidate stale builds, inspect database access logs, and verify RLS on the actual project. Configure only `VITE_SUPABASE_URL` and a public anon/publishable `VITE_SUPABASE_ANON_KEY` in frontend build environments. Never put a service-role or secret key in any Vite variable. This branch does not revoke the old credential or change production settings.
