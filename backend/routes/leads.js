@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import supabase from '../db.js';
+import { parseLeadPagination, validateAndMapLead } from '../lib/leadValidation.js';
 
 const router = Router();
 
@@ -7,9 +8,9 @@ const router = Router();
 router.get('/', async (req, res) => {
   try {
     const { search, status, page = 1, limit = 50 } = req.query;
-    const pageNum = Number(page);
-    const limitNum = Number(limit);
-    const offset = (pageNum - 1) * limitNum;
+    const pagination = parseLeadPagination(page, limit);
+    if (!pagination) return res.status(400).json({ error: 'Invalid pagination; limit must be between 1 and 1000' });
+    const { pageNum, limitNum, offset } = pagination;
 
     let query = supabase.from('leads').select('*', { count: 'exact' });
 
@@ -55,33 +56,10 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function validateAndMapLead(lead) {
-  if (!lead.name || !lead.email) {
-    return { valid: false, reason: `Missing name or email for entry: ${JSON.stringify(lead).slice(0, 100)}` };
-  }
-  if (!EMAIL_RE.test(lead.email)) {
-    return { valid: false, reason: `Invalid email format: ${lead.email}` };
-  }
-  return {
-    valid: true,
-    data: {
-      name: String(lead.name),
-      email: String(lead.email),
-      company: lead.company ? String(lead.company) : null,
-      title: lead.title ? String(lead.title) : null,
-      status: 'new',
-      source: lead.source ? String(lead.source) : 'csv_import',
-      custom_fields: lead.custom_fields ? JSON.stringify(lead.custom_fields) : null
-    }
-  };
-}
-
 // POST /api/leads/bulk - bulk import leads
 router.post('/bulk', async (req, res) => {
   try {
-    const { leads } = req.body;
+    const { leads } = req.body ?? {};
 
     if (!Array.isArray(leads) || leads.length === 0) {
       return res.status(400).json({ error: 'leads must be a non-empty array' });
