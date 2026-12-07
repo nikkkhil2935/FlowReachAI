@@ -5,6 +5,7 @@
 // ============================================================
 
 import { supabase } from '../supabaseClient';
+import { collectLeadPages } from './leadPagination.js';
 import { safeJsonParse } from './utils';
 
 async function workspaceFetch(url, options = {}) {
@@ -1359,20 +1360,14 @@ export async function generateAITemplate({ category, tone }) {
 // ──────────────────────────────────────────────
 
 export async function fetchLeadsForScoring() {
-  const leads = [];
-  const limit = 500;
-  for (let page = 1; page <= 20; page++) {
+  return collectLeadPages(async (page, limit) => {
     const res = await workspaceFetch(`${API_BASE}/api/leads?limit=${limit}&page=${page}`);
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Failed to fetch leads' }));
       throw new Error(err.error || 'Failed to fetch leads');
     }
-    const data = await res.json();
-    const rows = Array.isArray(data) ? data : data.leads || [];
-    leads.push(...rows);
-    if (rows.length < limit || (!Array.isArray(data) && page >= data.totalPages)) break;
-  }
-  return [...new Map(leads.map(lead => [lead.id, lead])).values()];
+    return res.json();
+  });
 }
 
 export async function scoreLeadById(id) {
