@@ -100,15 +100,9 @@ app.use('/api/profile', profileRouter);
 app.use('/api/templates', templatesRouter);
 app.use('/api/features', featuresRouter);
 
-// POST /api/seed/reset — Reset demo data by re-running seed
-app.post('/api/seed/reset', async (req, res) => {
-  try {
-    const { seed } = await import('./seed.js');
-    await seed();
-    res.json({ success: true, message: 'Demo data reset successfully' });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to reset demo data: ' + err.message });
-  }
+// Destructive demo seeding is CLI-only; never expose it over HTTP.
+app.post('/api/seed/reset', (_req, res) => {
+  res.status(403).json({ error: 'Demo reset is disabled over HTTP.' });
 });
 
 // Serve frontend static files in production
