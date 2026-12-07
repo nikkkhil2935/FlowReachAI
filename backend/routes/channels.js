@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireWebhook, verifyWhatsAppChallenge } from '../lib/webhookAuth.js';
 import supabase from '../db.js';
 
 const router = Router();
@@ -177,18 +178,9 @@ router.get('/inbox', async (req, res) => {
 // ─── WEBHOOK ENDPOINTS (for receiving channel messages) ─────
 
 // POST /api/channels/webhook/whatsapp — WhatsApp webhook
-router.post('/webhook/whatsapp', async (req, res) => {
+router.post('/webhook/whatsapp', requireWebhook('whatsapp'), async (req, res) => {
   try {
     const payload = req.body;
-
-    // WhatsApp Cloud API sends verification challenge
-    if (req.query['hub.mode'] === 'subscribe') {
-      const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || 'flowreach-verify';
-      if (req.query['hub.verify_token'] === verifyToken) {
-        return res.status(200).send(req.query['hub.challenge']);
-      }
-      return res.sendStatus(403);
-    }
 
     // Process incoming message
     const entry = payload?.entry?.[0];
@@ -239,15 +231,14 @@ router.post('/webhook/whatsapp', async (req, res) => {
 
 // GET /api/channels/webhook/whatsapp — WhatsApp verification
 router.get('/webhook/whatsapp', (req, res) => {
-  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || 'flowreach-verify';
-  if (req.query['hub.mode'] === 'subscribe' && req.query['hub.verify_token'] === verifyToken) {
+  if (verifyWhatsAppChallenge(req.query, process.env.WHATSAPP_VERIFY_TOKEN)) {
     return res.status(200).send(req.query['hub.challenge']);
   }
   res.sendStatus(403);
 });
 
 // POST /api/channels/webhook/telegram — Telegram webhook
-router.post('/webhook/telegram', async (req, res) => {
+router.post('/webhook/telegram', requireWebhook('telegram'), async (req, res) => {
   try {
     const update = req.body;
     const message = update?.message;
@@ -286,7 +277,7 @@ router.post('/webhook/telegram', async (req, res) => {
 });
 
 // POST /api/channels/webhook/discord — Discord webhook
-router.post('/webhook/discord', async (req, res) => {
+router.post('/webhook/discord', requireWebhook('discord'), async (req, res) => {
   try {
     const payload = req.body;
 
@@ -331,7 +322,7 @@ router.post('/webhook/discord', async (req, res) => {
 });
 
 // POST /api/channels/webhook/slack — Slack Events API
-router.post('/webhook/slack', async (req, res) => {
+router.post('/webhook/slack', requireWebhook('slack'), async (req, res) => {
   try {
     const payload = req.body;
 

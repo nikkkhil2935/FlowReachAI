@@ -1,4 +1,6 @@
 import express from 'express';
+import supabase from './db.js';
+import { authorizeWorkspace, isPublicApiRequest } from './lib/workspaceAuth.js';
 import cors from 'cors';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
@@ -59,7 +61,7 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true
 }));
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '10mb', verify: (req, _res, buffer) => { if (req.originalUrl.startsWith('/api/channels/webhook/')) req.rawBody = Buffer.from(buffer); } }));
 
 // Make io accessible to routes
 app.set('io', io);
@@ -67,6 +69,21 @@ app.set('io', io);
 // Health check
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// All workspace data is shared by this application's operators. Deny by default.
+const authorize = (token) => authorizeWorkspace(token, process.env.WORKSPACE_USER_IDS, (value) => supabase.auth.getUser(value));
+app.use('/api', async (req, res, next) => {
+  if (isPublicApiRequest(req.method, req.path)) return next();
+  const match = /^Bearer ([^\s]+)$/i.exec(req.get('Authorization') || '');
+  const result = await authorize(match?.[1]);
+  if (result !== 200) return res.status(result).json({ error: result === 503 ? 'Workspace access is unavailable' : 'Workspace access denied' });
+  next();
+});
+io.use(async (socket, next) => {
+  const result = await authorize(socket.handshake.auth?.token);
+  if (result !== 200) return next(new Error('Workspace access denied'));
+  next();
 });
 
 // API routes

@@ -5,8 +5,16 @@
 // ============================================================
 
 import { supabase } from '../supabaseClient';
-import { safeJsonParse } from './utils';
 import { collectLeadPages } from './leadPagination.js';
+import { safeJsonParse } from './utils';
+
+async function workspaceFetch(url, options = {}) {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) throw new Error('Sign in to access the workspace');
+  const headers = new Headers(options.headers);
+  headers.set('Authorization', 'Bearer ' + data.session.access_token);
+  return fetch(url, { ...options, headers });
+}
 
 // ──────────────────────────────────────────────
 // LEADS
@@ -198,7 +206,7 @@ export async function deleteWorkflow(id) {
 
 // Seed workflow templates via the backend API (handles deduplication)
 export async function seedWorkflowTemplates() {
-  const res = await fetch(`${API_BASE}/api/workflows/seed-templates`, {
+  const res = await workspaceFetch(`${API_BASE}/api/workflows/seed-templates`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
   });
@@ -511,7 +519,7 @@ export async function getCurrentUserId() {
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
 export async function generateAIMessage({ leadId, prompt, tone, maxLength, credentialId, model, lead, companyName, senderName, industry, painPoints, callToAction, signature, language, messageType }) {
-  const res = await fetch(`${API_BASE}/api/ai/generate`, {
+  const res = await workspaceFetch(`${API_BASE}/api/ai/generate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ leadId, prompt, tone, maxLength, credentialId, model, lead, companyName, senderName, industry, painPoints, callToAction, signature, language, messageType }),
@@ -524,7 +532,7 @@ export async function generateAIMessage({ leadId, prompt, tone, maxLength, crede
 }
 
 export async function previewAIMessages({ prompt, tone, maxLength, credentialId, model, leadIds }) {
-  const res = await fetch(`${API_BASE}/api/ai/preview`, {
+  const res = await workspaceFetch(`${API_BASE}/api/ai/preview`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt, tone, maxLength, credentialId, model, leadIds }),
@@ -541,7 +549,7 @@ export async function previewAIMessages({ prompt, tone, maxLength, credentialId,
 // ──────────────────────────────────────────────
 
 export async function runWorkflowExecution({ workflowId, leadIds }) {
-  const res = await fetch(`${API_BASE}/api/executions/run`, {
+  const res = await workspaceFetch(`${API_BASE}/api/executions/run`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ workflowId, leadIds }),
@@ -557,7 +565,7 @@ export async function fetchExecutionsFromAPI({ status, limit = 50 } = {}) {
   const params = new URLSearchParams();
   if (status && status !== 'all') params.set('status', status);
   if (limit) params.set('limit', String(limit));
-  const res = await fetch(`${API_BASE}/api/executions?${params.toString()}`);
+  const res = await workspaceFetch(`${API_BASE}/api/executions?${params.toString()}`);
   if (!res.ok) {
     const err = await res.json();
     throw new Error(err.error || 'Failed to fetch executions');
@@ -570,7 +578,7 @@ export async function fetchExecutionsFromAPI({ status, limit = 50 } = {}) {
 // ──────────────────────────────────────────────
 
 export async function chatWithAI({ message, context, model, history, conversationId }) {
-  const res = await fetch(`${API_BASE}/api/ai/chat`, {
+  const res = await workspaceFetch(`${API_BASE}/api/ai/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message, context, model, history, conversationId }),
@@ -587,7 +595,7 @@ export async function chatWithAI({ message, context, model, history, conversatio
 // ──────────────────────────────────────────────
 
 export async function fetchAIConversations() {
-  const res = await fetch(`${API_BASE}/api/ai/conversations`);
+  const res = await workspaceFetch(`${API_BASE}/api/ai/conversations`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch conversations' }));
     throw new Error(err.error || 'Failed to fetch conversations');
@@ -596,7 +604,7 @@ export async function fetchAIConversations() {
 }
 
 export async function createAIConversation(title) {
-  const res = await fetch(`${API_BASE}/api/ai/conversations`, {
+  const res = await workspaceFetch(`${API_BASE}/api/ai/conversations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title }),
@@ -609,7 +617,7 @@ export async function createAIConversation(title) {
 }
 
 export async function fetchConversationMessages(conversationId) {
-  const res = await fetch(`${API_BASE}/api/ai/conversations/${conversationId}/messages`);
+  const res = await workspaceFetch(`${API_BASE}/api/ai/conversations/${conversationId}/messages`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch messages' }));
     throw new Error(err.error || 'Failed to fetch messages');
@@ -618,7 +626,7 @@ export async function fetchConversationMessages(conversationId) {
 }
 
 export async function updateAIConversation(id, title) {
-  const res = await fetch(`${API_BASE}/api/ai/conversations/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/ai/conversations/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title }),
@@ -631,7 +639,7 @@ export async function updateAIConversation(id, title) {
 }
 
 export async function deleteAIConversation(id) {
-  const res = await fetch(`${API_BASE}/api/ai/conversations/${id}`, { method: 'DELETE' });
+  const res = await workspaceFetch(`${API_BASE}/api/ai/conversations/${id}`, { method: 'DELETE' });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to delete conversation' }));
     throw new Error(err.error || 'Failed to delete conversation');
@@ -644,7 +652,7 @@ export async function deleteAIConversation(id) {
 // ──────────────────────────────────────────────
 
 export async function sendAIMessageViaChannels({ channels, message, recipient }) {
-  const res = await fetch(`${API_BASE}/api/ai/send`, {
+  const res = await workspaceFetch(`${API_BASE}/api/ai/send`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ channels, message, recipient }),
@@ -657,7 +665,7 @@ export async function sendAIMessageViaChannels({ channels, message, recipient })
 }
 
 export async function bulkSendAIMessages(payload) {
-  const res = await fetch(`${API_BASE}/api/ai/bulk-send`, {
+  const res = await workspaceFetch(`${API_BASE}/api/ai/bulk-send`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -670,7 +678,7 @@ export async function bulkSendAIMessages(payload) {
 }
 
 export async function fetchLeadsForSelector(limit = 500) {
-  const res = await fetch(`${API_BASE}/api/leads?limit=${limit}`);
+  const res = await workspaceFetch(`${API_BASE}/api/leads?limit=${limit}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch leads' }));
     throw new Error(err.error || 'Failed to fetch leads');
@@ -679,7 +687,7 @@ export async function fetchLeadsForSelector(limit = 500) {
 }
 
 export async function createWorkflowWithAI({ description }) {
-  const res = await fetch(`${API_BASE}/api/ai/create-workflow`, {
+  const res = await workspaceFetch(`${API_BASE}/api/ai/create-workflow`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ description }),
@@ -696,7 +704,7 @@ export async function createWorkflowWithAI({ description }) {
 // ──────────────────────────────────────────────
 
 export async function fetchProfileAPI() {
-  const res = await fetch(`${API_BASE}/api/profile`);
+  const res = await workspaceFetch(`${API_BASE}/api/profile`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch profile' }));
     throw new Error(err.error || 'Failed to fetch profile');
@@ -705,7 +713,7 @@ export async function fetchProfileAPI() {
 }
 
 export async function updateProfileAPI(profile) {
-  const res = await fetch(`${API_BASE}/api/profile`, {
+  const res = await workspaceFetch(`${API_BASE}/api/profile`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(profile),
@@ -718,7 +726,7 @@ export async function updateProfileAPI(profile) {
 }
 
 export async function uploadAvatarAPI({ base64, filename, contentType }) {
-  const res = await fetch(`${API_BASE}/api/profile/avatar`, {
+  const res = await workspaceFetch(`${API_BASE}/api/profile/avatar`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ base64, filename, contentType }),
@@ -735,13 +743,13 @@ export async function uploadAvatarAPI({ base64, filename, contentType }) {
 // ──────────────────────────────────────────────
 
 export async function fetchBlacklistAPI() {
-  const res = await fetch(`${API_BASE}/api/settings/blacklist`);
+  const res = await workspaceFetch(`${API_BASE}/api/settings/blacklist`);
   if (!res.ok) throw new Error('Failed to fetch blacklist');
   return res.json();
 }
 
 export async function addToBlacklistAPI(email, reason) {
-  const res = await fetch(`${API_BASE}/api/settings/blacklist`, {
+  const res = await workspaceFetch(`${API_BASE}/api/settings/blacklist`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, reason }),
@@ -754,37 +762,37 @@ export async function addToBlacklistAPI(email, reason) {
 }
 
 export async function removeFromBlacklistAPI(id) {
-  const res = await fetch(`${API_BASE}/api/settings/blacklist/${id}`, { method: 'DELETE' });
+  const res = await workspaceFetch(`${API_BASE}/api/settings/blacklist/${id}`, { method: 'DELETE' });
   if (!res.ok) throw new Error('Failed to remove from blacklist');
   return res.json();
 }
 
 export async function fetchDailyStats() {
-  const res = await fetch(`${API_BASE}/api/settings/daily-stats`);
+  const res = await workspaceFetch(`${API_BASE}/api/settings/daily-stats`);
   if (!res.ok) throw new Error('Failed to fetch daily stats');
   return res.json();
 }
 
 export async function fetchDailyStatsHistory() {
-  const res = await fetch(`${API_BASE}/api/settings/daily-stats/history`);
+  const res = await workspaceFetch(`${API_BASE}/api/settings/daily-stats/history`);
   if (!res.ok) throw new Error('Failed to fetch history');
   return res.json();
 }
 
 export async function resetDailyCount() {
-  const res = await fetch(`${API_BASE}/api/settings/daily-stats/reset`, { method: 'POST' });
+  const res = await workspaceFetch(`${API_BASE}/api/settings/daily-stats/reset`, { method: 'POST' });
   if (!res.ok) throw new Error('Failed to reset');
   return res.json();
 }
 
 export async function fetchSafetyScore() {
-  const res = await fetch(`${API_BASE}/api/settings/safety-score`);
+  const res = await workspaceFetch(`${API_BASE}/api/settings/safety-score`);
   if (!res.ok) throw new Error('Failed to fetch safety score');
   return res.json();
 }
 
 export async function resetSeedData() {
-  const res = await fetch(`${API_BASE}/api/seed/reset`, { method: 'POST' });
+  const res = await workspaceFetch(`${API_BASE}/api/seed/reset`, { method: 'POST' });
   if (!res.ok) throw new Error('Failed to reset demo data');
   return res.json();
 }
@@ -794,7 +802,7 @@ export async function resetSeedData() {
 // ──────────────────────────────────────────────
 
 export async function fetchChannelAccounts() {
-  const res = await fetch(`${API_BASE}/api/channels/accounts`);
+  const res = await workspaceFetch(`${API_BASE}/api/channels/accounts`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch channel accounts' }));
     throw new Error(err.error || 'Failed to fetch channel accounts');
@@ -803,7 +811,7 @@ export async function fetchChannelAccounts() {
 }
 
 export async function createChannelAccount(data) {
-  const res = await fetch(`${API_BASE}/api/channels/accounts`, {
+  const res = await workspaceFetch(`${API_BASE}/api/channels/accounts`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -816,7 +824,7 @@ export async function createChannelAccount(data) {
 }
 
 export async function updateChannelAccount(id, data) {
-  const res = await fetch(`${API_BASE}/api/channels/accounts/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/channels/accounts/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -829,7 +837,7 @@ export async function updateChannelAccount(id, data) {
 }
 
 export async function deleteChannelAccount(id) {
-  const res = await fetch(`${API_BASE}/api/channels/accounts/${id}`, { method: 'DELETE' });
+  const res = await workspaceFetch(`${API_BASE}/api/channels/accounts/${id}`, { method: 'DELETE' });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to delete channel account' }));
     throw new Error(err.error || 'Failed to delete channel account');
@@ -840,7 +848,7 @@ export async function deleteChannelAccount(id) {
 export async function fetchChannelInbox({ channel, page = 1, limit = 50 } = {}) {
   const params = new URLSearchParams({ page, limit });
   if (channel) params.set('channel', channel);
-  const res = await fetch(`${API_BASE}/api/channels/inbox?${params.toString()}`);
+  const res = await workspaceFetch(`${API_BASE}/api/channels/inbox?${params.toString()}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch inbox' }));
     throw new Error(err.error || 'Failed to fetch inbox');
@@ -857,14 +865,14 @@ export async function fetchMessages({ search, status, type, page = 1, limit = 50
   if (search) params.set('search', search);
   if (status) params.set('status', status);
   if (type) params.set('type', type);
-  const res = await fetch(`${API_BASE}/api/messages?${params.toString()}`);
+  const res = await workspaceFetch(`${API_BASE}/api/messages?${params.toString()}`);
   if (!res.ok) throw new Error('Failed to fetch messages');
   const text = await res.text();
   try { return JSON.parse(text); } catch { return { messages: [], total: 0, page: 1, totalPages: 0 }; }
 }
 
 export async function fetchMessageById(id) {
-  const res = await fetch(`${API_BASE}/api/messages/${id}`);
+  const res = await workspaceFetch(`${API_BASE}/api/messages/${id}`);
   if (!res.ok) throw new Error('Failed to fetch message');
   return res.json();
 }
@@ -874,7 +882,7 @@ export async function fetchMessageById(id) {
 // ──────────────────────────────────────────────
 
 export async function fetchTeamMembers() {
-  const res = await fetch(`${API_BASE}/api/features/team-members`);
+  const res = await workspaceFetch(`${API_BASE}/api/features/team-members`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch team members' }));
     throw new Error(err.error || 'Failed to fetch team members');
@@ -883,7 +891,7 @@ export async function fetchTeamMembers() {
 }
 
 export async function inviteTeamMember({ name, email, role }) {
-  const res = await fetch(`${API_BASE}/api/features/team-members`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/team-members`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, email, role }),
@@ -896,7 +904,7 @@ export async function inviteTeamMember({ name, email, role }) {
 }
 
 export async function updateTeamMember(id, updates) {
-  const res = await fetch(`${API_BASE}/api/features/team-members/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/team-members/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(updates),
@@ -909,7 +917,7 @@ export async function updateTeamMember(id, updates) {
 }
 
 export async function removeTeamMember(id) {
-  const res = await fetch(`${API_BASE}/api/features/team-members/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/team-members/${id}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -920,7 +928,7 @@ export async function removeTeamMember(id) {
 }
 
 export async function fetchTeamActivity() {
-  const res = await fetch(`${API_BASE}/api/features/team-activity`);
+  const res = await workspaceFetch(`${API_BASE}/api/features/team-activity`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch team activity' }));
     throw new Error(err.error || 'Failed to fetch team activity');
@@ -933,7 +941,7 @@ export async function fetchTeamActivity() {
 // ──────────────────────────────────────────────
 
 export async function fetchWebhooks() {
-  const res = await fetch(`${API_BASE}/api/features/webhooks`);
+  const res = await workspaceFetch(`${API_BASE}/api/features/webhooks`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch webhooks' }));
     throw new Error(err.error || 'Failed to fetch webhooks');
@@ -942,7 +950,7 @@ export async function fetchWebhooks() {
 }
 
 export async function createWebhook({ name, url, events, headers }) {
-  const res = await fetch(`${API_BASE}/api/features/webhooks`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/webhooks`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, url, events, headers }),
@@ -955,7 +963,7 @@ export async function createWebhook({ name, url, events, headers }) {
 }
 
 export async function updateWebhook(id, updates) {
-  const res = await fetch(`${API_BASE}/api/features/webhooks/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/webhooks/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(updates),
@@ -968,7 +976,7 @@ export async function updateWebhook(id, updates) {
 }
 
 export async function deleteWebhookAPI(id) {
-  const res = await fetch(`${API_BASE}/api/features/webhooks/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/webhooks/${id}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -979,7 +987,7 @@ export async function deleteWebhookAPI(id) {
 }
 
 export async function testWebhookAPI(id) {
-  const res = await fetch(`${API_BASE}/api/features/webhooks/${id}/test`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/webhooks/${id}/test`, {
     method: 'POST',
   });
   if (!res.ok) {
@@ -994,7 +1002,7 @@ export async function testWebhookAPI(id) {
 // ──────────────────────────────────────────────
 
 export async function fetchBookingLinks() {
-  const res = await fetch(`${API_BASE}/api/features/booking-links`);
+  const res = await workspaceFetch(`${API_BASE}/api/features/booking-links`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch booking links' }));
     throw new Error(err.error || 'Failed to fetch booking links');
@@ -1003,7 +1011,7 @@ export async function fetchBookingLinks() {
 }
 
 export async function createBookingLink({ name, duration, url, provider }) {
-  const res = await fetch(`${API_BASE}/api/features/booking-links`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/booking-links`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, duration, url, provider }),
@@ -1016,7 +1024,7 @@ export async function createBookingLink({ name, duration, url, provider }) {
 }
 
 export async function updateBookingLink(id, updates) {
-  const res = await fetch(`${API_BASE}/api/features/booking-links/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/booking-links/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(updates),
@@ -1029,7 +1037,7 @@ export async function updateBookingLink(id, updates) {
 }
 
 export async function deleteBookingLink(id) {
-  const res = await fetch(`${API_BASE}/api/features/booking-links/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/booking-links/${id}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -1044,7 +1052,7 @@ export async function deleteBookingLink(id) {
 // ──────────────────────────────────────────────
 
 export async function fetchCRMIntegrations() {
-  const res = await fetch(`${API_BASE}/api/features/crm-integrations`);
+  const res = await workspaceFetch(`${API_BASE}/api/features/crm-integrations`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch CRM integrations' }));
     throw new Error(err.error || 'Failed to fetch CRM integrations');
@@ -1053,7 +1061,7 @@ export async function fetchCRMIntegrations() {
 }
 
 export async function connectCRM({ provider, config }) {
-  const res = await fetch(`${API_BASE}/api/features/crm-integrations`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/crm-integrations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ provider, config }),
@@ -1066,7 +1074,7 @@ export async function connectCRM({ provider, config }) {
 }
 
 export async function updateCRMIntegration(id, updates) {
-  const res = await fetch(`${API_BASE}/api/features/crm-integrations/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/crm-integrations/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(updates),
@@ -1079,7 +1087,7 @@ export async function updateCRMIntegration(id, updates) {
 }
 
 export async function disconnectCRM(provider) {
-  const res = await fetch(`${API_BASE}/api/features/crm-integrations/${provider}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/crm-integrations/${provider}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -1094,7 +1102,7 @@ export async function disconnectCRM(provider) {
 // ──────────────────────────────────────────────
 
 export async function fetchAnalyticsExport() {
-  const res = await fetch(`${API_BASE}/api/features/analytics/export`);
+  const res = await workspaceFetch(`${API_BASE}/api/features/analytics/export`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch analytics' }));
     throw new Error(err.error || 'Failed to fetch analytics');
@@ -1103,7 +1111,7 @@ export async function fetchAnalyticsExport() {
 }
 
 export async function fetchExportHistory() {
-  const res = await fetch(`${API_BASE}/api/features/export-history`);
+  const res = await workspaceFetch(`${API_BASE}/api/features/export-history`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch export history' }));
     throw new Error(err.error || 'Failed to fetch export history');
@@ -1112,7 +1120,7 @@ export async function fetchExportHistory() {
 }
 
 export async function logExport({ export_type, record_count, file_name, file_size_bytes }) {
-  const res = await fetch(`${API_BASE}/api/features/export-history`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/export-history`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ export_type, record_count, file_name, file_size_bytes }),
@@ -1125,7 +1133,7 @@ export async function logExport({ export_type, record_count, file_name, file_siz
 }
 
 export async function deleteExportRecord(id) {
-  const res = await fetch(`${API_BASE}/api/features/export-history/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/export-history/${id}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -1140,7 +1148,7 @@ export async function deleteExportRecord(id) {
 // ──────────────────────────────────────────────
 
 export async function fetchABTests() {
-  const res = await fetch(`${API_BASE}/api/features/ab-tests`);
+  const res = await workspaceFetch(`${API_BASE}/api/features/ab-tests`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch A/B tests' }));
     throw new Error(err.error || 'Failed to fetch A/B tests');
@@ -1149,7 +1157,7 @@ export async function fetchABTests() {
 }
 
 export async function createABTest(test) {
-  const res = await fetch(`${API_BASE}/api/features/ab-tests`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/ab-tests`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(test),
@@ -1162,7 +1170,7 @@ export async function createABTest(test) {
 }
 
 export async function updateABTest(id, updates) {
-  const res = await fetch(`${API_BASE}/api/features/ab-tests/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/ab-tests/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(updates),
@@ -1175,7 +1183,7 @@ export async function updateABTest(id, updates) {
 }
 
 export async function deleteABTest(id) {
-  const res = await fetch(`${API_BASE}/api/features/ab-tests/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/ab-tests/${id}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -1190,7 +1198,7 @@ export async function deleteABTest(id) {
 // ──────────────────────────────────────────────
 
 export async function fetchTrackingStats() {
-  const res = await fetch(`${API_BASE}/api/features/tracking-stats`);
+  const res = await workspaceFetch(`${API_BASE}/api/features/tracking-stats`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch tracking stats' }));
     throw new Error(err.error || 'Failed to fetch tracking stats');
@@ -1200,7 +1208,7 @@ export async function fetchTrackingStats() {
 }
 
 export async function fetchEmailEvents(limit = 50) {
-  const res = await fetch(`${API_BASE}/api/features/email-events?limit=${limit}`);
+  const res = await workspaceFetch(`${API_BASE}/api/features/email-events?limit=${limit}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch email events' }));
     throw new Error(err.error || 'Failed to fetch email events');
@@ -1214,7 +1222,7 @@ export async function fetchEmailEvents(limit = 50) {
 // ──────────────────────────────────────────────
 
 export async function fetchSequences() {
-  const res = await fetch(`${API_BASE}/api/features/sequences`);
+  const res = await workspaceFetch(`${API_BASE}/api/features/sequences`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch sequences' }));
     throw new Error(err.error || 'Failed to fetch sequences');
@@ -1223,7 +1231,7 @@ export async function fetchSequences() {
 }
 
 export async function createSequence(sequence) {
-  const res = await fetch(`${API_BASE}/api/features/sequences`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/sequences`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(sequence),
@@ -1236,7 +1244,7 @@ export async function createSequence(sequence) {
 }
 
 export async function updateSequence(id, updates) {
-  const res = await fetch(`${API_BASE}/api/features/sequences/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/sequences/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(updates),
@@ -1249,7 +1257,7 @@ export async function updateSequence(id, updates) {
 }
 
 export async function deleteSequence(id) {
-  const res = await fetch(`${API_BASE}/api/features/sequences/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/sequences/${id}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -1266,7 +1274,7 @@ export async function deleteSequence(id) {
 export async function fetchTemplates({ category } = {}) {
   const params = new URLSearchParams();
   if (category) params.set('category', category);
-  const res = await fetch(`${API_BASE}/api/templates?${params.toString()}`);
+  const res = await workspaceFetch(`${API_BASE}/api/templates?${params.toString()}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch templates' }));
     throw new Error(err.error || 'Failed to fetch templates');
@@ -1275,7 +1283,7 @@ export async function fetchTemplates({ category } = {}) {
 }
 
 export async function fetchTemplateById(id) {
-  const res = await fetch(`${API_BASE}/api/templates/${id}`);
+  const res = await workspaceFetch(`${API_BASE}/api/templates/${id}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Template not found' }));
     throw new Error(err.error || 'Template not found');
@@ -1284,7 +1292,7 @@ export async function fetchTemplateById(id) {
 }
 
 export async function createTemplate({ name, subject, body, category, tone }) {
-  const res = await fetch(`${API_BASE}/api/templates`, {
+  const res = await workspaceFetch(`${API_BASE}/api/templates`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, subject, body, category, tone }),
@@ -1297,7 +1305,7 @@ export async function createTemplate({ name, subject, body, category, tone }) {
 }
 
 export async function updateTemplate(id, { name, subject, body, category, tone }) {
-  const res = await fetch(`${API_BASE}/api/templates/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/templates/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, subject, body, category, tone }),
@@ -1310,7 +1318,7 @@ export async function updateTemplate(id, { name, subject, body, category, tone }
 }
 
 export async function deleteTemplate(id) {
-  const res = await fetch(`${API_BASE}/api/templates/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/templates/${id}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -1321,7 +1329,7 @@ export async function deleteTemplate(id) {
 }
 
 export async function seedTemplates() {
-  const res = await fetch(`${API_BASE}/api/templates/seed`, {
+  const res = await workspaceFetch(`${API_BASE}/api/templates/seed`, {
     method: 'POST',
   });
   if (!res.ok) {
@@ -1332,7 +1340,7 @@ export async function seedTemplates() {
 }
 
 export async function generateAITemplate({ category, tone }) {
-  const res = await fetch(`${API_BASE}/api/ai/chat`, {
+  const res = await workspaceFetch(`${API_BASE}/api/ai/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1353,7 +1361,7 @@ export async function generateAITemplate({ category, tone }) {
 
 export async function fetchLeadsForScoring() {
   return collectLeadPages(async (page, limit) => {
-    const res = await fetch(`${API_BASE}/api/leads?limit=${limit}&page=${page}`);
+    const res = await workspaceFetch(`${API_BASE}/api/leads?limit=${limit}&page=${page}`);
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Failed to fetch leads' }));
       throw new Error(err.error || 'Failed to fetch leads');
@@ -1363,7 +1371,7 @@ export async function fetchLeadsForScoring() {
 }
 
 export async function scoreLeadById(id) {
-  const res = await fetch(`${API_BASE}/api/features/lead-score/${id}`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/lead-score/${id}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
   });
@@ -1375,7 +1383,7 @@ export async function scoreLeadById(id) {
 }
 
 export async function scoreAllLeads() {
-  const res = await fetch(`${API_BASE}/api/features/lead-score-bulk`, {
+  const res = await workspaceFetch(`${API_BASE}/api/features/lead-score-bulk`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
   });
