@@ -13,3 +13,23 @@ jobs:
           node-version: '22'
       - run: node --test backend/tests/workspaceAuth.test.js backend/tests/webhookAuth.test.js backend/tests/leadPagination.test.js
       - run: node --check backend/index.js
+  rls:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: flowreach_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -h localhost -U postgres -d flowreach_test -v ON_ERROR_STOP=1 -f backend/tests/workspaceRls.sql
+        env:
+          PGPASSWORD: test
