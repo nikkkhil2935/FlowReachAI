@@ -7,6 +7,7 @@ import {
 import { fetchWorkflows, fetchLeads, runWorkflowExecution, fetchExecutionsFromAPI } from '../lib/supabaseService';
 import toast from 'react-hot-toast';
 import { io } from 'socket.io-client';
+import { supabase } from '../supabaseClient';
 import PropTypes from 'prop-types';
 
 const STATUS_CONFIG = {
@@ -203,7 +204,16 @@ export default function Executions() {
   }, []);
 
   useEffect(() => {
-    const socket = io(import.meta.env.VITE_API_URL || globalThis.location.origin);
+    const socket = io(import.meta.env.VITE_API_URL || globalThis.location.origin, {
+      auth: async (callback) => {
+        try {
+          const { data } = await supabase.auth.getSession();
+          callback({ token: data.session?.access_token });
+        } catch {
+          callback({});
+        }
+      }
+    });
     socketRef.current = socket;
 
     socket.on('connect', () => setSocketConnected(true));
