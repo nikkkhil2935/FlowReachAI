@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
+import { pathToFileURL } from 'node:url';
 dotenv.config();
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -229,7 +230,10 @@ export async function seed() {
   console.log('\n✅ Seeding complete! Dashboard should now show real chart data.');
 }
 
-await seed().catch(err => {
-  console.error('Seed failed:', err);
-  process.exit(1);
-});
+// Importing this module must not trigger destructive database operations.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await seed().catch(err => {
+    console.error('Seed failed:', err);
+    process.exit(1);
+  });
+}
