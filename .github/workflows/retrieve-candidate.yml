@@ -1,0 +1,47 @@
+name: Retrieve verified dependency candidates
+on:
+  pull_request:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  backend:
+    if: github.head_ref == 'audit/workspace-api-authorization' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dependency-candidate-backend
+          run-id: 47790980917
+          github-token: ${{ github.token }}
+      - name: Verify and serialize public dependency manifests
+        run: |
+          echo 'e74f364a96a554f65e84ff8180715fac3a5401961fea0eefd59d7473a03c44ef  package-lock.json' | sha256sum -c -
+          echo '9a35ac2e5cf8852ed0f6eeb66b8268e81d6eda2debf20909faf59519192bafb6  package.json' | sha256sum -c -
+          python - <<'PY'
+          import base64, pathlib
+          for name in ('package.json', 'package-lock.json'):
+              data = base64.b64encode(pathlib.Path(name).read_bytes()).decode('ascii')
+              for i in range(0,len(data),3000):
+                  print('LOCKTRANSFER:'+name+':'+str(i)+':'+data[i:i+3000])
+          PY
+  frontend:
+    if: github.head_ref == 'audit/workspace-api-authorization' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dependency-candidate-frontend
+          run-id: 47790980917
+          github-token: ${{ github.token }}
+      - name: Verify and serialize public dependency manifests
+        run: |
+          echo '34ab3b62468a32bd185c6a49f04abfb02119887a528eb4c8a07743d897ec3161  package-lock.json' | sha256sum -c -
+          echo '470657ecf95e4e6d3d9cfcdeda7f398ed920989188cf25e031e8090a898590a8  package.json' | sha256sum -c -
+          python - <<'PY'
+          import base64, pathlib
+          for name in ('package.json', 'package-lock.json'):
+              data = base64.b64encode(pathlib.Path(name).read_bytes()).decode('ascii')
+              for i in range(0,len(data),3000):
+                  print('LOCKTRANSFER:'+name+':'+str(i)+':'+data[i:i+3000])
+          PY
